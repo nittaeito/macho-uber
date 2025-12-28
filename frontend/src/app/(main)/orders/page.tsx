@@ -96,17 +96,17 @@ export default function OrdersPage() {
                               {status.label}
                             </Badge>
                           </div>
-                          <h3 className="font-semibold">{order.vendor?.name}</h3>
+                          <h3 className="font-semibold">{order.vendor?.name || '店舗不明'}</h3>
                           <p className="text-sm text-muted-foreground">
-                            {formatDate(order.delivery_date)} {order.delivery_time.slice(0, 5)}
+                            {formatDate(order.delivery_date)} {order.delivery_time_slot?.slice(0, 5) || order.delivery_date}
                           </p>
                         </div>
                       </div>
                       <div className="text-right flex items-center gap-4">
                         <div>
-                          <p className="text-lg font-bold">{formatPrice(order.total_amount)}</p>
+                          <p className="text-lg font-bold">{formatPrice(order.total_amount || 0)}</p>
                           <p className="text-sm text-muted-foreground">
-                            補助: {formatPrice(order.subsidy_used)} / 自己負担: {formatPrice(order.self_payment)}
+                            補助: {formatPrice(order.company_subsidy || 0)} / 自己負担: {formatPrice(order.user_payment || 0)}
                           </p>
                         </div>
                         <ChevronRight className="h-5 w-5 text-muted-foreground" />

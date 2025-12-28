@@ -121,7 +121,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
             <Clock className="h-5 w-5 text-muted-foreground" />
             <div>
               <p className="font-medium">
-                {formatDate(order.delivery_date)} {order.delivery_time.slice(0, 5)}
+                {formatDate(order.delivery_date)} {order.delivery_time_slot?.slice(0, 5) || ''}
               </p>
               <p className="text-sm text-muted-foreground">配達予定日時</p>
             </div>

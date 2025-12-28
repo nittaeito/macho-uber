@@ -108,9 +108,22 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? 'ログイン中...' : 'ログイン'}
             </Button>
-            <p className="text-sm text-muted-foreground text-center">
-              テストアカウント: tanaka@techcompany.co.jp / password123
-            </p>
+            <div className="text-center space-y-2">
+              <p className="text-sm text-muted-foreground">
+                アカウントをお持ちでない方は
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => router.push('/register')}
+              >
+                新規アカウント作成
+              </Button>
+              <p className="text-xs text-muted-foreground mt-2">
+                テストアカウント: tanaka@techcompany.co.jp / password123
+              </p>
+            </div>
           </CardFooter>
         </form>
       </Card>

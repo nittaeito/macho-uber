@@ -10,7 +10,8 @@ from app.schemas.schemas import (
     OrderCreate, 
     OrderResponse, 
     OrderUpdate,
-    SubsidyCalculation
+    SubsidyCalculation,
+    WeeklyOrderCreate
 )
 from app.core.security import get_current_user
 from app.services.order_service import OrderService
@@ -25,7 +26,7 @@ async def create_order(
     current_user: Employee = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """注文を作成"""
+    """注文を作成（通常の注文）"""
     order_service = OrderService(db)
     
     try:
@@ -43,6 +44,34 @@ async def create_order(
         ).filter(Order.id == order.id).first()
         
         return order
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/weekly", response_model=List[OrderResponse])
+async def create_weekly_orders(
+    weekly_order_data: WeeklyOrderCreate,
+    current_user: Employee = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """翌週（月〜金）5日分の注文を一度に作成（金曜日のみ可能）"""
+    order_service = OrderService(db)
+    
+    try:
+        orders = order_service.create_weekly_orders(
+            employee_id=current_user.id,
+            company_id=current_user.company_id,
+            weekly_order_data=weekly_order_data
+        )
+        
+        # リレーションをロード
+        order_ids = [order.id for order in orders]
+        orders = db.query(Order).options(
+            joinedload(Order.items),
+            joinedload(Order.vendor)
+        ).filter(Order.id.in_(order_ids)).order_by(Order.delivery_date).all()
+        
+        return orders
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -89,6 +118,24 @@ async def calculate_payment(
         current_user.company_id,
         total_amount
     )
+
+
+@router.get("/weekly/check")
+async def check_weekly_order_availability(
+    current_user: Employee = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """週次注文の可否をチェック（金曜日かどうか、翌週の日付を返す）"""
+    order_service = OrderService(db)
+    is_friday = order_service.is_friday()
+    next_week_dates = order_service.get_next_week_dates() if is_friday else []
+    
+    return {
+        "can_order": is_friday,
+        "message": "金曜日のみ翌週分の事前注文が可能です" if not is_friday else "翌週分の注文が可能です",
+        "next_week_dates": [d.isoformat() for d in next_week_dates],
+        "today": datetime.now().date().isoformat()
+    }
 
 
 @router.get("/{order_id}", response_model=OrderResponse)

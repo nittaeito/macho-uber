@@ -46,14 +46,14 @@ async def get_dashboard_stats(
     ).scalar() or 0
     
     # 補助金使用額合計
-    total_subsidy = db.query(func.sum(Order.subsidy_used)).filter(
+    total_subsidy = db.query(func.sum(Order.company_subsidy)).filter(
         Order.company_id == company_id,
         func.to_char(Order.created_at, 'YYYY-MM') == current_month,
         Order.status != 'cancelled'
     ).scalar() or 0
     
     # 自己負担額合計
-    total_self_payment = db.query(func.sum(Order.self_payment)).filter(
+    total_self_payment = db.query(func.sum(Order.user_payment)).filter(
         Order.company_id == company_id,
         func.to_char(Order.created_at, 'YYYY-MM') == current_month,
         Order.status != 'cancelled'
@@ -317,16 +317,16 @@ async def get_monthly_report(
     
     total_orders = len(orders)
     total_amount = sum(o.total_amount for o in orders)
-    total_subsidy = sum(o.subsidy_used for o in orders)
-    total_self_payment = sum(o.self_payment for o in orders)
+    total_subsidy = sum(o.company_subsidy or o.subsidy_used or 0 for o in orders)
+    total_self_payment = sum(o.user_payment or o.self_payment or 0 for o in orders)
     
     # 従業員別集計
     employee_stats = db.query(
         Employee.full_name,
         func.count(Order.id).label('order_count'),
         func.sum(Order.total_amount).label('total'),
-        func.sum(Order.subsidy_used).label('subsidy'),
-        func.sum(Order.self_payment).label('self_payment')
+        func.sum(Order.company_subsidy).label('subsidy'),
+        func.sum(Order.user_payment).label('self_payment')
     ).join(Order).filter(
         Order.company_id == current_user.company_id,
         func.to_char(Order.created_at, 'YYYY-MM') == year_month,
@@ -347,11 +347,105 @@ async def get_monthly_report(
                 "order_count": e.order_count,
                 "total": e.total or 0,
                 "subsidy": e.subsidy or 0,
-                "self_payment": e.self_payment or 0
+                "self_payment": (e.user_payment or e.self_payment or 0)
             }
             for e in employee_stats
         ]
     }
+
+
+@router.get("/reports/export/excel")
+async def export_orders_excel(
+    year: int,
+    month: int,
+    current_user: Employee = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    """注文データをExcelでエクスポート（経理用）"""
+    from fastapi.responses import StreamingResponse
+    from io import BytesIO
+    try:
+        import openpyxl
+        from openpyxl.styles import Font, Alignment, PatternFill
+        from openpyxl.utils import get_column_letter
+    except ImportError:
+        raise HTTPException(
+            status_code=500,
+            detail="Excelエクスポートにはopenpyxlが必要です。pip install openpyxl を実行してください。"
+        )
+    
+    year_month = f"{year:04d}-{month:02d}"
+    
+    orders = db.query(Order).options(
+        joinedload(Order.employee),
+        joinedload(Order.vendor),
+        joinedload(Order.items)
+    ).filter(
+        Order.company_id == current_user.company_id,
+        func.to_char(Order.created_at, 'YYYY-MM') == year_month
+    ).order_by(Order.created_at).all()
+    
+    # Excelワークブックを作成
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = f"注文データ_{year_month}"
+    
+    # ヘッダー行
+    headers = [
+        '注文番号', '従業員名', '部署', '店舗名', '配達日', '配達時間',
+        '合計金額', '配送料', '補助金使用', '自己負担', 'ステータス', '注文日時'
+    ]
+    
+    # ヘッダーのスタイル
+    header_fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    
+    for col_num, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_num)
+        cell.value = header
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+    
+    # データ行
+    for row_num, order in enumerate(orders, 2):
+        ws.cell(row=row_num, column=1, value=order.order_number)
+        ws.cell(row=row_num, column=2, value=order.employee.full_name if order.employee else '')
+        ws.cell(row=row_num, column=3, value=order.employee.department.name if order.employee and order.employee.department else '')
+        ws.cell(row=row_num, column=4, value=order.vendor.name if order.vendor else '')
+        ws.cell(row=row_num, column=5, value=order.delivery_date.strftime("%Y-%m-%d"))
+        ws.cell(row=row_num, column=6, value=order.delivery_time.strftime("%H:%M") if order.delivery_time else '')
+        ws.cell(row=row_num, column=7, value=order.total_amount)
+        ws.cell(row=row_num, column=8, value=order.delivery_fee or 0)
+        ws.cell(row=row_num, column=9, value=order.company_subsidy or order.subsidy_used or 0)
+        ws.cell(row=row_num, column=10, value=order.user_payment or order.self_payment or 0)
+        ws.cell(row=row_num, column=11, value=order.status)
+        ws.cell(row=row_num, column=12, value=order.created_at.strftime("%Y-%m-%d %H:%M:%S") if order.created_at else '')
+    
+    # 列幅の自動調整
+    for col_num in range(1, len(headers) + 1):
+        ws.column_dimensions[get_column_letter(col_num)].width = 15
+    
+    # 合計行を追加
+    total_row = len(orders) + 3
+    ws.cell(row=total_row, column=6, value="合計").font = Font(bold=True)
+    ws.cell(row=total_row, column=7, value=sum(o.total_amount for o in orders))
+    ws.cell(row=total_row, column=8, value=sum(o.delivery_fee or 0 for o in orders))
+    ws.cell(row=total_row, column=9, value=sum(o.company_subsidy or o.subsidy_used or 0 for o in orders))
+    ws.cell(row=total_row, column=10, value=sum(o.user_payment or o.self_payment or 0 for o in orders))
+    
+    # メモリに保存
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename=orders_{year_month}.xlsx"
+        }
+    )
 
 
 @router.get("/reports/export/csv")
@@ -361,7 +455,7 @@ async def export_orders_csv(
     current_user: Employee = Depends(get_current_admin),
     db: Session = Depends(get_db)
 ):
-    """注文データをCSVでエクスポート"""
+    """注文データをCSVでエクスポート（互換性のため残す）"""
     from fastapi.responses import StreamingResponse
     import csv
     import io
@@ -393,12 +487,12 @@ async def export_orders_csv(
             order.employee.full_name if order.employee else '',
             order.vendor.name if order.vendor else '',
             order.delivery_date.isoformat(),
-            order.delivery_time.isoformat(),
+            order.delivery_time.isoformat() if order.delivery_time else '',
             order.total_amount,
-            order.subsidy_used,
-            order.self_payment,
+            order.company_subsidy or order.subsidy_used or 0,
+            order.user_payment or order.self_payment or 0,
             order.status,
-            order.created_at.isoformat()
+            order.created_at.isoformat() if order.created_at else ''
         ])
     
     output.seek(0)

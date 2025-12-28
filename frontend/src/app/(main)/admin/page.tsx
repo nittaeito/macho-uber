@@ -247,7 +247,7 @@ export default function AdminPage() {
                     <div className="text-right">
                       <p className="font-medium">{formatPrice(order.total_amount)}</p>
                       <p className="text-xs text-muted-foreground">
-                        補助: {formatPrice(order.subsidy_used)}
+                        補助: {formatPrice(order.company_subsidy || 0)}
                       </p>
                     </div>
                     <Select 
@@ -301,10 +301,10 @@ export default function AdminPage() {
                     <Badge variant="outline">{employee.role}</Badge>
                     <div className="text-right">
                       <p className="text-sm font-medium">
-                        残高: {formatPrice(employee.subsidy_remaining)}
+                        {employee.subsidy_remaining !== undefined ? `残高: ${formatPrice(employee.subsidy_remaining)}` : ''}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        使用: {formatPrice(employee.subsidy_used)}
+                        {employee.subsidy_used !== undefined ? `使用: ${formatPrice(employee.subsidy_used)}` : ''}
                       </p>
                     </div>
                   </div>

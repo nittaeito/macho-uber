@@ -40,19 +40,50 @@ export function Header() {
           </Link>
           
           <nav className="flex items-center gap-4">
-            <Link href="/dashboard" className="text-sm font-medium hover:text-primary transition-colors">
-              ホーム
-            </Link>
-            <Link href="/menus" className="text-sm font-medium hover:text-primary transition-colors">
-              弁当を探す
-            </Link>
-            <Link href="/orders" className="text-sm font-medium hover:text-primary transition-colors">
-              注文履歴
-            </Link>
-            {user?.role !== 'employee' && (
-              <Link href="/admin" className="text-sm font-medium hover:text-primary transition-colors">
-                管理画面
-              </Link>
+            {user?.user_type === 'macho_staff' ? (
+              <>
+                <Link href="/delivery" className="text-sm font-medium hover:text-primary transition-colors">
+                  配達ダッシュボード
+                </Link>
+                <Link href="/delivery/history" className="text-sm font-medium hover:text-primary transition-colors">
+                  配達履歴
+                </Link>
+                <Link href="/delivery/earnings" className="text-sm font-medium hover:text-primary transition-colors">
+                  売上統計
+                </Link>
+              </>
+            ) : user?.user_type === 'restaurant_owner' ? (
+              <>
+                <Link href="/restaurant" className="text-sm font-medium hover:text-primary transition-colors">
+                  ダッシュボード
+                </Link>
+                <Link href="/restaurant/orders" className="text-sm font-medium hover:text-primary transition-colors">
+                  注文管理
+                </Link>
+                <Link href="/restaurant/menu" className="text-sm font-medium hover:text-primary transition-colors">
+                  メニュー管理
+                </Link>
+                <Link href="/restaurant/sales" className="text-sm font-medium hover:text-primary transition-colors">
+                  売上統計
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/dashboard" className="text-sm font-medium hover:text-primary transition-colors">
+                  ホーム
+                </Link>
+                <Link href="/menus" className="text-sm font-medium hover:text-primary transition-colors">
+                  弁当を探す
+                </Link>
+                <Link href="/orders" className="text-sm font-medium hover:text-primary transition-colors">
+                  注文履歴
+                </Link>
+                {user?.role !== 'employee' && (
+                  <Link href="/admin" className="text-sm font-medium hover:text-primary transition-colors">
+                    管理画面
+                  </Link>
+                )}
+              </>
             )}
           </nav>
         </div>

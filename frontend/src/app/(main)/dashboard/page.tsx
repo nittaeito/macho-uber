@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/auth-store'
-import { bentoApi, orderApi } from '@/lib/api'
+import { bentoApi, orderApi, authApi } from '@/lib/api'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +14,9 @@ import {
   Clock, 
   ChevronRight,
   Utensils,
-  Star
+  Star,
+  Award,
+  Zap
 } from 'lucide-react'
 
 const statusLabels: Record<string, { label: string; variant: 'default' | 'secondary' | 'success' | 'warning' | 'destructive' }> = {
@@ -23,6 +25,22 @@ const statusLabels: Record<string, { label: string; variant: 'default' | 'second
   preparing: { label: '調理中', variant: 'secondary' },
   delivered: { label: '配達完了', variant: 'success' },
   cancelled: { label: 'キャンセル', variant: 'destructive' },
+}
+
+const machoLevelNames: Record<number, string> = {
+  1: "ヒョロガリ",
+  2: "普通体型",
+  3: "細マッチョ",
+  4: "マッチョ",
+  5: "ゴリマッチョ"
+}
+
+const machoLevelColors: Record<number, string> = {
+  1: "bg-gray-400",
+  2: "bg-blue-400",
+  3: "bg-green-400",
+  4: "bg-orange-400",
+  5: "bg-red-500"
 }
 
 export default function DashboardPage() {
@@ -36,6 +54,18 @@ export default function DashboardPage() {
   const { data: orders } = useQuery({
     queryKey: ['orders', 'recent'],
     queryFn: () => orderApi.getMyOrders(),
+  })
+
+  const { data: budgetInfo } = useQuery({
+    queryKey: ['budget', 'info'],
+    queryFn: () => authApi.getBudgetInfo(),
+    enabled: !!user,
+  })
+
+  const { data: machoLevelInfo } = useQuery({
+    queryKey: ['macho-level', 'info'],
+    queryFn: () => authApi.getMachoLevelInfo(),
+    enabled: !!user,
   })
 
   const recentOrders = orders?.slice(0, 3) || []
@@ -59,26 +89,74 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* 補助金カード */}
+      {/* マッチョレベルカード */}
+      {machoLevelInfo && (
+        <Card className="bg-gradient-to-br from-orange-500/10 to-red-500/10 border-orange-200">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">マッチョレベル</CardTitle>
+            <Award className="h-4 w-4 text-orange-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-3">
+              <div className={`w-16 h-16 rounded-full ${machoLevelColors[machoLevelInfo.level] || 'bg-gray-400'} flex items-center justify-center text-white text-2xl font-bold`}>
+                {machoLevelInfo.level}
+              </div>
+              <div>
+                <div className="text-xl font-bold">
+                  {machoLevelInfo.level_name}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  完了注文数: {machoLevelInfo.total_orders}回
+                </p>
+                {machoLevelInfo.next_level_threshold && (
+                  <p className="text-xs text-muted-foreground">
+                    次レベルまで: {machoLevelInfo.next_level_threshold - machoLevelInfo.total_orders}回
+                  </p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* 月次予算・食事権カード */}
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="bg-gradient-to-br from-primary/10 to-primary/5">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">今月の補助金残高</CardTitle>
+            <CardTitle className="text-sm font-medium">今月の予算残額</CardTitle>
             <Wallet className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-primary">
-              {formatPrice(user?.subsidy_remaining || 0)}
+              {formatPrice(budgetInfo?.remaining_budget || 0)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {formatPrice(user?.subsidy_total || 0)} 中
+              {formatPrice(budgetInfo?.total_budget || 7000)} 中
             </p>
             <div className="mt-3 h-2 rounded-full bg-primary/20">
               <div 
                 className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${100 - subsidyPercentage}%` }}
+                style={{ width: `${budgetInfo ? Math.round((budgetInfo.remaining_budget / budgetInfo.total_budget) * 100) : 100}%` }}
               />
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-green-500/10 to-green-600/10 border-green-200">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">残り食事権</CardTitle>
+            <Zap className="h-4 w-4 text-green-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-green-600">
+              {budgetInfo?.remaining_meals || 0}回
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {budgetInfo?.order_count || 0}回注文済み
+            </p>
+            <p className="text-xs text-muted-foreground">
+              （1回あたり約1,000円換算）
+            </p>
           </CardContent>
         </Card>
 
@@ -89,25 +167,10 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">
-              {formatPrice(user?.subsidy_used || 0)}
+              {formatPrice(budgetInfo?.used_amount || 0)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {subsidyPercentage}% 使用済み
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">今月の注文回数</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {orders?.filter(o => o.status !== 'cancelled').length || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              回の注文
+              {budgetInfo ? Math.round((budgetInfo.used_amount / budgetInfo.total_budget) * 100) : 0}% 使用済み
             </p>
           </CardContent>
         </Card>

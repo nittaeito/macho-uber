@@ -1,5 +1,6 @@
 # Models module
 from app.models.models import (
+    Base,
     Company,
     Department,
     Employee,
@@ -9,10 +10,29 @@ from app.models.models import (
     OrderItem,
     SubsidyUsage,
     Favorite,
-    Review
+    Review,
+    Post,
+    PostLike,
+    Comment,
+    Follow,
+    MonthlyUsage,
+    CompanyAdminProfile,
+    RestaurantOwnerProfile,
+    MachoStaffProfile,
+    EmailVerificationToken,
+    DeliveryOrder,
+    DeliveryLocation,
+    DeliveryEarning,
+    DeliveryRating,
+    MenuCategory,
+    RestaurantMenu,
+    RestaurantOperatingHours,
+    RestaurantSalesStats,
+    RestaurantReview,
 )
 
 __all__ = [
+    "Base",
     "Company",
     "Department", 
     "Employee",
@@ -22,6 +42,23 @@ __all__ = [
     "OrderItem",
     "SubsidyUsage",
     "Favorite",
-    "Review"
+    "Review",
+    "Post",
+    "PostLike",
+    "Comment",
+    "Follow",
+    "MonthlyUsage",
+    "CompanyAdminProfile",
+    "RestaurantOwnerProfile",
+    "MachoStaffProfile",
+    "EmailVerificationToken",
+    "DeliveryOrder",
+    "DeliveryLocation",
+    "DeliveryEarning",
+    "DeliveryRating",
+    "MenuCategory",
+    "RestaurantMenu",
+    "RestaurantOperatingHours",
+    "RestaurantSalesStats",
+    "RestaurantReview",
 ]
-

@@ -19,10 +19,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def get_password_hash(password: str) -> str:
-    return bcrypt.hashpw(
-        password.encode('utf-8'), 
-        bcrypt.gensalt()
-    ).decode('utf-8')
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -30,7 +27,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
+        expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
@@ -43,7 +40,7 @@ def decode_token(token: str) -> dict:
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="トークンが無効です",
+            detail="認証に失敗しました",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -85,3 +82,26 @@ async def get_current_admin(
         )
     return current_user
 
+
+async def get_current_delivery_staff(
+    current_user = Depends(get_current_user)
+):
+    """配達員（MACHOスタッフ）のみアクセス可能"""
+    if current_user.user_type != "macho_staff":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="配達員権限が必要です"
+        )
+    return current_user
+
+
+async def get_current_restaurant_owner(
+    current_user = Depends(get_current_user)
+):
+    """出店者（レストランオーナー）のみアクセス可能"""
+    if current_user.user_type != "restaurant_owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="出店者権限が必要です"
+        )
+    return current_user
